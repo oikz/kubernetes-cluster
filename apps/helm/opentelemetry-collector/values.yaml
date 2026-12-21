@@ -80,7 +80,7 @@ config:
         processors: [memory_limiter, resource/cluster, batch]
         exporters: [otlp_http]
       metrics:
-        receivers: [kubeletstats]
+        receivers: [otlp, kubeletstats]
         processors: [memory_limiter, resource/cluster, batch]
         exporters: [otlp_http]
       logs:
