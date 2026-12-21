@@ -11,7 +11,7 @@ spec:
       labels:
         app: website
       annotations:
-        instrumentation.opentelemetry.io/inject-dotnet: "honeycomb/otel-autoinstrumentation"
+        instrumentation.opentelemetry.io/inject-dotnet: "newrelic/otel-autoinstrumentation"
     spec:
       containers:
         - name: website

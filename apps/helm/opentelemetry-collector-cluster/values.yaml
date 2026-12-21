@@ -4,11 +4,11 @@ image:
   repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
 
 extraEnvs:
-  - name: HONEYCOMB_API_KEY
+  - name: NEW_RELIC_LICENSE_KEY
     valueFrom:
       secretKeyRef:
-        name: honeycomb
-        key: api-key
+        name: newrelic-key-secret
+        key: new_relic_license_key
 
 # We only want one of these collectors - any more and we'd produce duplicate data
 replicaCount: 1
@@ -35,6 +35,16 @@ config:
     jaeger: null
     zipkin: null
   processors:
+    # New Relic rejects payloads over 1MB, so cap the batch size
+    batch:
+      send_batch_size: 1000
+      send_batch_max_size: 1000
+    # Used by New Relic to group everything under one Kubernetes cluster
+    resource/cluster:
+      attributes:
+        - key: k8s.cluster.name
+          value: KubernetesCluster
+          action: upsert
     transform/events:
       error_mode: ignore
       log_statements:
@@ -61,29 +71,22 @@ config:
             - set(severity_number, SEVERITY_NUMBER_WARN) where attributes["type"] == "Warning"
 
   exporters:
-    otlp/k8s-metrics:
-      endpoint: "api.honeycomb.io:443" # US instance
-      #endpoint: "api.eu1.honeycomb.io:443" # EU instance
+    otlp_http:
+      endpoint: "https://otlp.nr-data.net"
       headers:
-        "x-honeycomb-team": "${env:HONEYCOMB_API_KEY}"
-        "x-honeycomb-dataset": "k8s-metrics"
-    otlp/k8s-events:
-      endpoint: "api.honeycomb.io:443" # US instance
-      #endpoint: "api.eu1.honeycomb.io:443" # EU instance
-      headers:
-        "x-honeycomb-team": "${env:HONEYCOMB_API_KEY}"
-        "x-honeycomb-dataset": "k8s-events"
+        "api-key": "${env:NEW_RELIC_LICENSE_KEY}"
 
   service:
     pipelines:
       traces: null
       metrics:
         receivers: [k8s_cluster]
-        exporters: [ otlp/k8s-metrics ]
+        processors: [ memory_limiter, resource/cluster, batch ]
+        exporters: [ otlp_http ]
       logs:
         receivers: [k8sobjects]
-        processors: [ memory_limiter, transform/events, batch ]
-        exporters: [ otlp/k8s-events ]
+        processors: [ memory_limiter, transform/events, resource/cluster, batch ]
+        exporters: [ otlp_http ]
 
 ports:
   jaeger-compact:

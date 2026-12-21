@@ -36,17 +36,17 @@ spec:
             chart: https://kubernetes-sigs.github.io/metrics-server/
             version: 3.13.1
           - appName: opentelemetry-collector
-            namespace: honeycomb
+            namespace: newrelic
             chart: https://open-telemetry.github.io/opentelemetry-helm-charts
             version: 0.178.2
           - appName: opentelemetry-collector-cluster
             # Same chart as above, deployed in deployment mode for cluster-level metrics/events
             chartName: opentelemetry-collector
-            namespace: honeycomb
+            namespace: newrelic
             chart: https://open-telemetry.github.io/opentelemetry-helm-charts
             version: 0.178.2
           - appName: opentelemetry-operator
-            namespace: honeycomb
+            namespace: newrelic
             chart: https://open-telemetry.github.io/opentelemetry-helm-charts
             version: 0.128.0
           - appName: external-dns

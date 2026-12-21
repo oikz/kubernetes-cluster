@@ -15,11 +15,11 @@ clusterRole:
         - get
 
 extraEnvs:
-  - name: HONEYCOMB_API_KEY
+  - name: NEW_RELIC_LICENSE_KEY
     valueFrom:
       secretKeyRef:
-        name: honeycomb
-        key: api-key
+        name: newrelic-key-secret
+        key: new_relic_license_key
 
 presets:
   # enables the k8sattributesprocessor and adds it to the traces, metrics, and logs pipelines
@@ -55,35 +55,37 @@ config:
         k8s.pod.memory_request_utilization:
           enabled: true
 
+  processors:
+    # New Relic rejects payloads over 1MB, so cap the batch size
+    batch:
+      send_batch_size: 1000
+      send_batch_max_size: 1000
+    # Used by New Relic to group everything under one Kubernetes cluster
+    resource/cluster:
+      attributes:
+        - key: k8s.cluster.name
+          value: KubernetesCluster
+          action: upsert
+
   exporters:
     otlp_http:
-      endpoint: "https://api.honeycomb.io:443" # US instance
-      #endpoint: "https://api.eu1.honeycomb.io:443" # EU instance
+      endpoint: "https://otlp.nr-data.net"
       headers:
-        "x-honeycomb-team": "${env:HONEYCOMB_API_KEY}"
-    otlp_http/k8s-metrics:
-      endpoint: "https://api.honeycomb.io:443" # US instance
-      #endpoint: "https://api.eu1.honeycomb.io:443" # EU instance
-      headers:
-        "x-honeycomb-team": "${env:HONEYCOMB_API_KEY}"
-        "x-honeycomb-dataset": "k8s-metrics"
-    otlp_http/k8s-logs:
-      endpoint: "https://api.honeycomb.io:443" # US instance
-      #endpoint: "https://api.eu1.honeycomb.io:443" # EU instance
-      headers:
-        "x-honeycomb-team": "${env:HONEYCOMB_API_KEY}"
-        "x-honeycomb-dataset": "k8s-logs"
+        "api-key": "${env:NEW_RELIC_LICENSE_KEY}"
 
   service:
     pipelines:
       traces:
         receivers: [otlp]
+        processors: [memory_limiter, resource/cluster, batch]
         exporters: [otlp_http]
       metrics:
         receivers: [kubeletstats]
-        exporters: [otlp_http/k8s-metrics]
+        processors: [memory_limiter, resource/cluster, batch]
+        exporters: [otlp_http]
       logs:
-        exporters: [otlp_http/k8s-logs]
+        processors: [memory_limiter, resource/cluster, batch]
+        exporters: [otlp_http]
 
 ports:
   jaeger-compact:
