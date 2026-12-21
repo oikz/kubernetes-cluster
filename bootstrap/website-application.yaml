@@ -5,7 +5,7 @@ metadata:
   namespace: argocd
   annotations:
     notifications.argoproj.io/subscribe.on-deployed.newrelic: ""
-    newrelic.com/entity-guid: "NzU0MDcyN3xBUE18QVBQTElDQVRJT058MTExMTE5MzY0NA"
+    newrelic.com/entity-guid: "NzU0MDcyN3xFWFR8U0VSVklDRXwtNDA5NDc4MTEwODc0NjM4Mzk2NA"
 spec:
   project: prod
   source:
