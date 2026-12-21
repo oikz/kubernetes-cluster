@@ -17,7 +17,12 @@ spec:
         - name: website
           image: ghcr.io/oikz/website:d81f03385e9f87915bae6a2d127d9ad3b6da010a
           env:
-            - name: OTEL_DOTNET_AUTO_TRACES_ENTITYFRAMEWORKCORE_INSTRUMENTATION_ENABLED
+            # Use EF Core for database spans rather than Npgsql, as only EF Core includes the
+            # query summary New Relic needs to name queries. "database" opts in to the current
+            # database conventions, which is where the summary comes from.
+            - name: OTEL_SEMCONV_STABILITY_OPT_IN
+              value: "database"
+            - name: OTEL_DOTNET_AUTO_TRACES_NPGSQL_INSTRUMENTATION_ENABLED
               value: "false"
           ports:
             - containerPort: 8080
