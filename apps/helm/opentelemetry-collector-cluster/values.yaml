@@ -1,7 +1,8 @@
 ﻿mode: deployment
 
 image:
-  repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+  # contrib rather than k8s, as the k8s distribution doesn't include the postgresql receiver
+  repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib
 
 extraEnvs:
   - name: NEW_RELIC_LICENSE_KEY
@@ -9,6 +10,11 @@ extraEnvs:
       secretKeyRef:
         name: newrelic-key-secret
         key: new_relic_license_key
+  - name: POSTGRES_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: postgres-credentials
+        key: postgres-password
 
 # We only want one of these collectors - any more and we'd produce duplicate data
 replicaCount: 1
@@ -32,36 +38,14 @@ config:
           enabled: false
         k8s.replicaset.available:
           enabled: false
-    # Scrape the metrics exporter built into every CloudNativePG instance.
-    # New databases are discovered automatically.
-    prometheus/postgres:
-      config:
-        scrape_configs:
-          - job_name: cloudnative-pg
-            scrape_interval: 60s
-            kubernetes_sd_configs:
-              - role: pod
-                selectors:
-                  - role: pod
-                    label: cnpg.io/podRole=instance
-            relabel_configs:
-              - source_labels: [__meta_kubernetes_pod_container_port_name]
-                regex: metrics
-                action: keep
-              - source_labels: [__meta_kubernetes_namespace]
-                target_label: postgres_namespace
-              - source_labels: [__meta_kubernetes_pod_label_cnpg_io_cluster]
-                target_label: postgres_cluster
-              - source_labels: [__meta_kubernetes_pod_name]
-                target_label: postgres_instance
-            metric_relabel_configs:
-              # High volume, low signal: one series per Postgres setting, plus exporter internals
-              - source_labels: [__name__]
-                regex: cnpg_pg_settings_setting|go_.*|promhttp_.*
-                action: drop
-              - source_labels: [datname]
-                regex: template[01]
-                action: drop
+    postgresql:
+      # Must be the same host the website connects to, New Relic uses it to link the two
+      endpoint: production-database-rw.website.svc.cluster.local:5432
+      username: app
+      password: ${env:POSTGRES_PASSWORD}
+      connect_database: app
+      databases: [app]
+      collection_interval: 60s
     jaeger: null
     zipkin: null
   processors:
@@ -75,11 +59,6 @@ config:
         - key: k8s.cluster.name
           value: KubernetesCluster
           action: upsert
-    # Without this New Relic would create an empty APM service for the scrape job
-    resource/postgres:
-      attributes:
-        - key: service.name
-          action: delete
     transform/events:
       error_mode: ignore
       log_statements:
@@ -115,12 +94,8 @@ config:
     pipelines:
       traces: null
       metrics:
-        receivers: [k8s_cluster]
+        receivers: [k8s_cluster, postgresql]
         processors: [ memory_limiter, resource/cluster, batch ]
-        exporters: [ otlp_http ]
-      metrics/postgres:
-        receivers: [prometheus/postgres]
-        processors: [ memory_limiter, resource/cluster, resource/postgres, batch ]
         exporters: [ otlp_http ]
       logs:
         receivers: [k8sobjects]
