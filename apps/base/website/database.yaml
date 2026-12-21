@@ -7,3 +7,15 @@ spec:
   storage:
     size: 4Gi
     storageClass: oci-bv
+  postgresql:
+    parameters:
+      # Any pg_stat_statements setting makes CloudNativePG load and create the extension
+      pg_stat_statements.max: "10000"
+      track_activity_query_size: "4096"
+  managed:
+    roles:
+      # Lets the OpenTelemetry collector read query statistics
+      - name: app
+        login: true
+        inRoles:
+          - pg_monitor

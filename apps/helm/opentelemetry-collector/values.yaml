@@ -41,6 +41,7 @@ config:
       metric_groups:
         - node
         - pod
+        - container
       metrics:
         k8s.node.uptime:
           enabled: true
@@ -54,6 +55,10 @@ config:
           enabled: true
         k8s.pod.memory_request_utilization:
           enabled: true
+        k8s.container.cpu_limit_utilization:
+          enabled: true
+        k8s.container.memory_limit_utilization:
+          enabled: true
 
   processors:
     # New Relic rejects payloads over 1MB, so cap the batch size
@@ -65,6 +70,13 @@ config:
       attributes:
         - key: k8s.cluster.name
           value: KubernetesCluster
+          action: upsert
+    # Marks kubelet metrics as Kubernetes data, so New Relic creates container entities
+    # from them and links those to the services running inside
+    resource/k8s:
+      attributes:
+        - key: newrelic.entity.type
+          value: k8s
           action: upsert
 
   exporters:
@@ -80,8 +92,12 @@ config:
         processors: [memory_limiter, resource/cluster, batch]
         exporters: [otlp_http]
       metrics:
-        receivers: [otlp, kubeletstats]
-        processors: [memory_limiter, resource/cluster, batch]
+        receivers: [kubeletstats]
+        processors: [memory_limiter, resource/cluster, resource/k8s, batch]
+        exporters: [otlp_http]
+      metrics/apps:
+        receivers: [otlp]
+        processors: [memory_limiter, k8s_attributes, resource/cluster, batch]
         exporters: [otlp_http]
       logs:
         processors: [memory_limiter, resource/cluster, batch]

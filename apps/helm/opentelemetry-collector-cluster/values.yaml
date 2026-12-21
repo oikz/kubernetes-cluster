@@ -46,6 +46,12 @@ config:
       connect_database: app
       databases: [app]
       collection_interval: 60s
+      # Query performance data, needs pg_stat_statements and pg_monitor on the database
+      events:
+        db.server.top_query:
+          enabled: true
+        db.server.query_sample:
+          enabled: true
     jaeger: null
     zipkin: null
   processors:
@@ -95,6 +101,10 @@ config:
       traces: null
       metrics:
         receivers: [k8s_cluster, postgresql]
+        processors: [ memory_limiter, resource/cluster, batch ]
+        exporters: [ otlp_http ]
+      logs/postgres:
+        receivers: [postgresql]
         processors: [ memory_limiter, resource/cluster, batch ]
         exporters: [ otlp_http ]
       logs:
