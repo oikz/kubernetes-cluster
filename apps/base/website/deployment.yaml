@@ -24,6 +24,9 @@ spec:
               value: "database"
             - name: OTEL_DOTNET_AUTO_TRACES_NPGSQL_INSTRUMENTATION_ENABLED
               value: "false"
+            # The collector produces the query duration metric from the EF Core spans instead
+            - name: OTEL_DOTNET_AUTO_METRICS_NPGSQL_INSTRUMENTATION_ENABLED
+              value: "false"
           ports:
             - containerPort: 8080
           startupProbe:

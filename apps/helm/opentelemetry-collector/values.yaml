@@ -78,6 +78,24 @@ config:
         - key: newrelic.entity.type
           value: k8s
           action: upsert
+    # Drops everything except database spans
+    filter/database:
+      trace_conditions:
+        - span.attributes["db.system.name"] == nil
+
+  connectors:
+    # Produces the standard db.client.operation.duration metric from EF Core's database spans.
+    # New Relic's Databases page is built from it, and Npgsql's own version doesn't name queries.
+    span_metrics:
+      namespace: db.client.operation
+      dimensions:
+        - name: db.system.name
+        - name: db.query.summary
+        - name: server.address
+      histogram:
+        unit: s
+      aggregation_temporality: AGGREGATION_TEMPORALITY_DELTA
+      add_resource_attributes: true
 
   exporters:
     otlp_http:
@@ -90,6 +108,14 @@ config:
       traces:
         receivers: [otlp]
         processors: [memory_limiter, resource/cluster, batch]
+        exporters: [otlp_http]
+      traces/database:
+        receivers: [otlp]
+        processors: [memory_limiter, k8s_attributes, resource/cluster, filter/database]
+        exporters: [span_metrics]
+      metrics/database:
+        receivers: [span_metrics]
+        processors: [memory_limiter, batch]
         exporters: [otlp_http]
       metrics:
         receivers: [kubeletstats]
