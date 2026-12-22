@@ -35,6 +35,10 @@ spec:
             namespace: metrics-server
             chart: https://kubernetes-sigs.github.io/metrics-server/
             version: 3.14.0
+          - appName: kube-state-metrics
+            namespace: kube-state-metrics
+            chart: https://prometheus-community.github.io/helm-charts
+            version: 9.2.0
           - appName: opentelemetry-collector
             namespace: newrelic
             chart: https://open-telemetry.github.io/opentelemetry-helm-charts
