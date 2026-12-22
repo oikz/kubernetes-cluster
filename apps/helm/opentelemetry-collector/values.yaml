@@ -59,6 +59,24 @@ config:
           enabled: true
         k8s.container.memory_limit_utilization:
           enabled: true
+    # Reads the Kubernetes version info from this node's kubelet, see metrics_transform/cluster
+    prometheus/cluster:
+      config:
+        scrape_configs:
+          - job_name: kubelet
+            scrape_interval: 1m
+            scheme: https
+            metrics_path: /api/v1/nodes/${env:K8S_NODE_NAME}/proxy/metrics
+            authorization:
+              credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+            tls_config:
+              ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            static_configs:
+              - targets: [kubernetes.default.svc.cluster.local:443]
+            metric_relabel_configs:
+              - source_labels: [__name__]
+                regex: kubernetes_build_info
+                action: keep
 
   processors:
     # New Relic rejects payloads over 1MB, so cap the batch size
@@ -78,6 +96,16 @@ config:
         - key: newrelic.entity.type
           value: k8s
           action: upsert
+    # Drops the scrape's own health metrics
+    filter/cluster:
+      metric_conditions:
+        - metric.name != "kubernetes_build_info"
+    # New Relic creates the Kubernetes cluster entity from a metric with this name
+    metrics_transform/cluster:
+      transforms:
+        - include: kubernetes_build_info
+          action: update
+          new_name: k8s.cluster.info
     # Drops everything except database spans
     filter/database:
       trace_conditions:
@@ -120,6 +148,10 @@ config:
       metrics:
         receivers: [kubeletstats]
         processors: [memory_limiter, resource/cluster, resource/k8s, batch]
+        exporters: [otlp_http]
+      metrics/cluster:
+        receivers: [prometheus/cluster]
+        processors: [memory_limiter, filter/cluster, metrics_transform/cluster, resource/cluster, resource/k8s, batch]
         exporters: [otlp_http]
       metrics/apps:
         receivers: [otlp]
