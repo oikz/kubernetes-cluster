@@ -99,6 +99,10 @@ config:
           action: combine
           aggregation_type: max
           new_name: kube_pod_container_status_phase
+        # The name New Relic uses for the number of missing pods
+        - include: kube_deployment_status_replicas_unavailable
+          action: insert
+          new_name: kube_deployment_pods_missing
     filter/kube-state-metrics:
       metric_conditions:
         # The scrape's own health metrics
