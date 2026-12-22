@@ -42,7 +42,7 @@ spec:
           - appName: opentelemetry-collector
             namespace: newrelic
             chart: https://open-telemetry.github.io/opentelemetry-helm-charts
-            version: 0.178.2
+            version: 0.185.0
           - appName: opentelemetry-collector-cluster
             # Same chart as above, deployed in deployment mode for cluster-level metrics/events
             chartName: opentelemetry-collector
